@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Task;
 use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -13,11 +13,20 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
+        $user = User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'password' => bcrypt('password'),
+        ]);
+
+
+        Task::factory()->count(5)->for($user)->create(['status' => 'pending']);
+        Task::factory()->count(5)->for($user)->create(['status' => 'completed']);
+
+        Task::factory()->count(3)->for($user)->create([
+            'status' => 'pending',
+            'due_date' => now()->subDays(2),
+            'notification_sent_at' => null
         ]);
     }
 }

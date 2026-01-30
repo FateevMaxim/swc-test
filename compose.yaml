@@ -1,0 +1,95 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: task-api-app
+        volumes:
+            - '.:/var/www'
+        networks:
+            - app-network
+        depends_on:
+            - pgsql
+            - redis
+
+    web:
+        image: nginx:alpine
+        ports:
+            - "${APP_PORT:-8000}:80"
+        volumes:
+            - '.:/var/www'
+            - './docker/nginx/default.conf:/etc/nginx/conf.d/default.conf'
+        networks:
+            - app-network
+        depends_on:
+            - app
+
+    pgsql:
+        image: 'postgres:15-alpine'
+        ports:
+            - '${FORWARD_DB_PORT:-5432}:5432'
+        environment:
+            POSTGRES_DB: '${DB_DATABASE}'
+            POSTGRES_USER: '${DB_USERNAME}'
+            POSTGRES_PASSWORD: '${DB_PASSWORD}'
+        volumes:
+            - 'db-data:/var/lib/postgresql/data'
+        networks:
+            - app-network
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+    redis:
+        image: 'redis:alpine'
+        ports:
+            - '${FORWARD_REDIS_PORT:-6379}:6379'
+        volumes:
+            - 'redis-data:/data'
+        networks:
+            - app-network
+
+    mailpit:
+        image: 'axllent/mailpit:latest'
+        ports:
+            - '${FORWARD_MAILPIT_PORT:-1025}:1025'
+            - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
+        networks:
+            - app-network
+
+    worker:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        volumes:
+            - '.:/var/www'
+        networks:
+            - app-network
+        depends_on:
+            - app
+            - redis
+        command: php artisan queue:work
+
+    cron:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        volumes:
+            - '.:/var/www'
+        networks:
+            - app-network
+        depends_on:
+            - app
+        command: php artisan schedule:work
+
+networks:
+    app-network:
+        driver: bridge
+
+volumes:
+    db-data:
+        driver: local
+    redis-data:
+        driver: local
